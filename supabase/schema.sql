@@ -83,36 +83,42 @@ create policy "Admin atualiza"
 -- o cadastro público é feito através desta função seguraque grava os dados sem
 -- exigir permissão de leitura para o público:
 create or replace function public.cadastrar_gestante(
-  p_nome text,
-  p_nascimento date,
-  p_cpf text,
-  p_rg text,
-  p_endereco text,
-  p_cep text,
-  p_regiao text,
-  p_email text,
-  p_tel1 text,
-  p_tel2 text,
-  p_tel3 text,
-  p_sus text,
-  p_posto text,
-  p_semanas_gestacao int,
-  p_gestacao_risco text,
-  p_sexo_bebe text,
-  p_observacoes text,
-  p_quer_kit boolean,
-  p_consentimento boolean
+  p_nome text, p_nascimento date, p_cpf text, p_rg text, p_endereco text, p_cep text,
+  p_regiao text, p_email text, p_tel1 text, p_tel2 text, p_tel3 text, p_sus text, p_posto text,
+  p_semanas_gestacao int, p_gestacao_risco text, p_sexo_bebe text, p_observacoes text,
+  p_quer_kit boolean, p_consentimento boolean
 ) returns void
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_cpf text := nullif(regexp_replace(coalesce(p_cpf,''), '\D', '', 'g'), '');
+  v_rg  text := nullif(regexp_replace(coalesce(p_rg,''),  '\D', '', 'g'), '');
+  v_t1  text := regexp_replace(coalesce(p_tel1,''), '\D', '', 'g');
+  v_t2  text := nullif(regexp_replace(coalesce(p_tel2,''), '\D', '', 'g'), '');
+  v_t3  text := nullif(regexp_replace(coalesce(p_tel3,''), '\D', '', 'g'), '');
 begin
-  if not p_consentimento then
-    raise exception 'Consentimento obrigatorio';
+  if not p_consentimento then raise exception 'Consentimento obrigatorio'; end if;
+  if v_cpf is null and v_rg is null then raise exception 'Informe CPF ou RG'; end if;
+  if v_cpf is not null and length(v_cpf) <> 11 then raise exception 'CPF_INVALIDO'; end if;
+
+  if length(v_t1) in (12,13) and left(v_t1,2) = '55' then v_t1 := substr(v_t1,3); end if;
+  if v_t2 is not null and length(v_t2) in (12,13) and left(v_t2,2) = '55' then v_t2 := substr(v_t2,3); end if;
+  if v_t3 is not null and length(v_t3) in (12,13) and left(v_t3,2) = '55' then v_t3 := substr(v_t3,3); end if;
+  if length(v_t1) not in (10,11)
+     or (v_t2 is not null and length(v_t2) not in (10,11))
+     or (v_t3 is not null and length(v_t3) not in (10,11)) then
+    raise exception 'TELEFONE_INVALIDO';
   end if;
-  if p_cpf is null and p_rg is null then
-    raise exception 'Informe CPF ou RG';
+
+  -- bloqueia cadastro repetido (mesmo CPF, ou mesmo RG)
+  if exists (
+    select 1 from public.gestantes g
+    where (v_cpf is not null and regexp_replace(coalesce(g.cpf,''), '\D', '', 'g') = v_cpf)
+       or (v_rg  is not null and regexp_replace(coalesce(g.rg,''),  '\D', '', 'g') = v_rg)
+  ) then
+    raise exception 'CADASTRO_DUPLICADO';
   end if;
 
   insert into public.gestantes (
@@ -120,8 +126,8 @@ begin
     tel1, tel2, tel3, sus, posto, semanas_gestacao, gestacao_risco,
     sexo_bebe, observacoes, quer_kit, consentimento, consentimento_em
   ) values (
-    p_nome, p_nascimento, p_cpf, p_rg, p_endereco, p_cep, p_regiao, p_email,
-    p_tel1, p_tel2, p_tel3, p_sus, p_posto, p_semanas_gestacao, p_gestacao_risco,
+    trim(p_nome), p_nascimento, v_cpf, v_rg, p_endereco, p_cep, trim(p_regiao), p_email,
+    v_t1, v_t2, v_t3, p_sus, p_posto, p_semanas_gestacao, p_gestacao_risco,
     p_sexo_bebe, p_observacoes, p_quer_kit, true, now()
   );
 end;

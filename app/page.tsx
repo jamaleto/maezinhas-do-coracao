@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { cpfValido, telefoneValido } from "@/lib/gestacao";
 
 const HeartIcon = ({ size = 26, color = "#E0157B" }: { size?: number; color?: string }) => (
   <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
@@ -41,8 +42,15 @@ export default function CadastroPage() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (status === "sending") return;
     setStatus("sending");
     setErrMsg("");
+
+    const falhar = (msg: string) => {
+      setStatus("err");
+      setErrMsg(msg);
+      document.getElementById("form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
 
     const form = e.currentTarget;
     const fd = new FormData(form);
@@ -50,16 +58,15 @@ export default function CadastroPage() {
     const cpf = String(fd.get("cpf") || "").trim();
     const rg = String(fd.get("rg") || "").trim();
 
-    if (!consentimento) {
-      setStatus("err");
-      setErrMsg("É necessário autorizar o uso dos dados para concluir o cadastro.");
-      return;
-    }
+    if (!consentimento) return falhar("É necessário autorizar o uso dos dados para concluir o cadastro.");
+    if (!cpf && !rg) return falhar("Informe pelo menos um documento: CPF ou RG.");
+    if (cpf && !cpfValido(cpf)) return falhar("O CPF informado não parece correto. Confira os 11 números.");
 
-    if (!cpf && !rg) {
-      setStatus("err");
-      setErrMsg("Informe pelo menos um documento: CPF ou RG.");
-      return;
+    const telefones = [fd.get("tel1"), fd.get("tel2"), fd.get("tel3")]
+      .map((t) => String(t || "").trim())
+      .filter(Boolean);
+    if (telefones.some((t) => !telefoneValido(t))) {
+      return falhar("Confira o telefone: informe DDD + número (10 ou 11 números).");
     }
 
     const payload = {
@@ -88,15 +95,21 @@ export default function CadastroPage() {
     const { error } = await supabase.rpc("cadastrar_gestante", payload);
 
     if (error) {
-      setStatus("err");
-      setErrMsg("Não foi possível enviar seu cadastro agora. Tente novamente em instantes.");
-      return;
+      if (error.message?.includes("CADASTRO_DUPLICADO")) {
+        return falhar("Este CPF/RG já está cadastrado. Não precisa se cadastrar de novo — nossa equipe entrará em contato.");
+      }
+      if (error.message?.includes("CPF_INVALIDO")) return falhar("O CPF informado não parece correto. Confira os 11 números.");
+      if (error.message?.includes("TELEFONE_INVALIDO")) {
+        return falhar("Confira o telefone: informe DDD + número (10 ou 11 números).");
+      }
+      return falhar("Não foi possível enviar seu cadastro agora. Tente novamente em instantes.");
     }
 
-    setStatus("ok");
     form.reset();
     setEndereco("");
     setRegiao("");
+    setStatus("ok");
+    document.getElementById("form")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
@@ -171,16 +184,29 @@ export default function CadastroPage() {
       {/* FORM */}
       <section className="px-8 pb-20" id="form">
         <div className="max-w-2xl mx-auto card p-8 md:p-11 shadow-[0_8px_30px_rgba(58,42,51,0.08)]">
+          {status === "ok" && (
+            <div className="text-center py-8">
+              <img src="/logo-maezinhas.jpg" alt="" className="w-20 h-20 rounded-full object-cover mx-auto mb-4" />
+              <h3 className="text-2xl mb-2 text-teal-dark">Cadastro enviado com sucesso!</h3>
+              <p className="text-inksoft max-w-sm mx-auto mb-2">
+                Recebemos seus dados. Nossa equipe entrará em contato para combinar a retirada do kit.
+              </p>
+              <p className="text-sm text-inksoft max-w-sm mx-auto mb-6">
+                <b>Não é preciso se cadastrar novamente.</b>
+              </p>
+              <button type="button" onClick={() => setStatus("idle")} className="btn btn-ghost">
+                Cadastrar outra pessoa
+              </button>
+            </div>
+          )}
+
+          {status !== "ok" && (
+            <>
           <h3 className="text-2xl mb-1.5">Formulário de cadastro</h3>
           <p className="text-sm text-inksoft mb-7">
             Campos com <span className="text-rose-dark">*</span> são obrigatórios.
           </p>
 
-          {status === "ok" && (
-            <div className="p-3.5 rounded-lg bg-teal-tint text-teal-dark text-sm mb-5">
-              Cadastro enviado com sucesso! Em breve entraremos em contato sobre a retirada do kit.
-            </div>
-          )}
           {status === "err" && (
             <div className="p-3.5 rounded-lg bg-[#FBE4E4] text-[#A03A3A] text-sm mb-5">{errMsg}</div>
           )}
@@ -334,6 +360,8 @@ export default function CadastroPage() {
               </button>
             </div>
           </form>
+            </>
+          )}
         </div>
       </section>
 

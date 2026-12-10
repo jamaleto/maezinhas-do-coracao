@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Gestante } from "@/lib/types";
+import { semanasAtuais } from "@/lib/gestacao";
 
 function formatarData(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR");
@@ -107,7 +108,10 @@ export default function InscricoesPage() {
                   <td className="p-4">{r.regiao}</td>
                   <td className="p-4">{r.tel1}</td>
                   <td className="p-4">
-                    {r.semanas_gestacao ?? "—"} sem.
+                    {semanasAtuais(r) ?? "—"} sem.
+                    <span className="block text-xs text-inksoft">
+                      (cadastro: {r.semanas_gestacao ?? "—"} sem.)
+                    </span>
                     {r.sexo_bebe && SEXO_LABEL[r.sexo_bebe] && (
                       <span className="block text-sm text-inksoft">{SEXO_LABEL[r.sexo_bebe]}</span>
                     )}
@@ -175,6 +179,7 @@ export default function InscricoesPage() {
                         <div><b className="block text-[11px] uppercase text-ink">Telefone 2</b>{r.tel2 || "—"}</div>
                         <div><b className="block text-[11px] uppercase text-ink">Telefone 3</b>{r.tel3 || "—"}</div>
                         <div><b className="block text-[11px] uppercase text-ink">Gestação de risco</b>{r.gestacao_risco === "sim" ? "Sim" : r.gestacao_risco === "nao" ? "Não" : "Não informado"}</div>
+                        <div><b className="block text-[11px] uppercase text-ink">Gestação hoje</b>{semanasAtuais(r) ?? "—"} semanas (eram {r.semanas_gestacao ?? "—"} no cadastro)</div>
                         <div><b className="block text-[11px] uppercase text-ink">Sexo do bebê</b>{r.sexo_bebe ? SEXO_LABEL[r.sexo_bebe] || r.sexo_bebe : "Não informado"}</div>
                         <div><b className="block text-[11px] uppercase text-ink">Quer kit</b>{r.quer_kit ? "Sim" : "Não"}</div>
                         <div><b className="block text-[11px] uppercase text-ink">Observações</b>{r.observacoes || "—"}</div>

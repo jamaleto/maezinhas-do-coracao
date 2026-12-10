@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Gestante } from "@/lib/types";
+import { semanasAtuais } from "@/lib/gestacao";
 
 export default function RelatoriosPage() {
   const [registros, setRegistros] = useState<Gestante[] | null>(null);
@@ -36,7 +37,7 @@ export default function RelatoriosPage() {
 
     const headers = [
       "Nome", "CPF", "RG", "Nascimento", "CEP", "Endereco", "Regiao", "Telefone1", "Telefone2", "Telefone3",
-      "Email", "CartaoSUS", "Posto", "SemanasGestacao", "GestacaoRisco", "SexoBebe", "QuerKit",
+      "Email", "CartaoSUS", "Posto", "SemanasNoCadastro", "SemanasHoje", "GestacaoRisco", "SexoBebe", "QuerKit",
       "KitAgendado", "DataAgendamento", "KitEntregue", "DataEntrega", "CadastradoEm", "TempoDeEsperaDias",
     ];
     const csvRows = [headers.join(";")];
@@ -47,7 +48,7 @@ export default function RelatoriosPage() {
       const diasEspera = Math.max(0, Math.floor((fim - inicio) / (1000 * 60 * 60 * 24)));
       const line = [
         r.nome, r.cpf, r.rg, r.nascimento, r.cep, r.endereco, r.regiao, r.tel1, r.tel2, r.tel3, r.email,
-        r.sus, r.posto, r.semanas_gestacao, r.gestacao_risco, r.sexo_bebe, r.quer_kit ? "Sim" : "Nao",
+        r.sus, r.posto, r.semanas_gestacao, semanasAtuais(r), r.gestacao_risco, r.sexo_bebe, r.quer_kit ? "Sim" : "Nao",
         r.kit_agendado ? "Sim" : "Nao",
         r.kit_agendado_em ? new Date(r.kit_agendado_em).toLocaleDateString("pt-BR") : "",
         r.kit_entregue ? "Sim" : "Nao",
